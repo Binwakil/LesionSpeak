@@ -1,0 +1,31 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+.venv/
+env/
+
+# --- Model weights / checkpoints (never commit) ---
+*.bin
+*.pt
+*.pth
+*.safetensors
+checkpoints/
+models/
+
+# --- Large / derived data (BraTS-derived; not redistributed here) ---
+data/
+rendered_images/
+*.nii
+*.nii.gz
+
+# --- Raw prediction dumps (contain generated + ground-truth report text) ---
+*_preds.json
+predictions/
+
+# --- Logs & scratch ---
+*.log
+outputs/
+*.zip
+.DS_Store
