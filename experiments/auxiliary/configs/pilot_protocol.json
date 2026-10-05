@@ -1,0 +1,43 @@
+{
+  "conditions": [
+    "FT",
+    "FT-neutral",
+    "Lat",
+    "Class",
+    "LA",
+    "Contour-NoHint",
+    "Contour-Lat",
+    "Contour-LA"
+  ],
+  "pilot_seed": 42,
+  "replication_seeds": [
+    42,
+    43,
+    44
+  ],
+  "lora_rank": 32,
+  "lora_alpha": 64,
+  "lora_dropout": 0.05,
+  "lora_targets": [
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "o_proj",
+    "gate_proj",
+    "up_proj",
+    "down_proj"
+  ],
+  "projector": "trainable; PEFT modules_to_save",
+  "vision_tower": "frozen",
+  "epochs": 3,
+  "effective_batch_size": 8,
+  "precision": "bf16; no quantization",
+  "optimizer": "adamw_torch",
+  "learning_rate": 0.0001,
+  "weight_decay": 0,
+  "warmup_ratio": 0.03,
+  "schedule": "cosine",
+  "context_limit": 2048,
+  "checkpoint_selection": "minimum plain-validation teacher-forced mean per-example loss, evaluated each epoch; earliest tie",
+  "test_access": "none"
+}

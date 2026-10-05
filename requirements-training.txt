@@ -1,0 +1,15 @@
+# Install requirements.txt first; CUDA-compatible PyTorch is required for training.
+torch==2.1.2
+torchvision==0.16.2
+transformers==4.37.2
+tokenizers==0.15.1
+peft==0.6.2
+accelerate==0.21.0
+bitsandbytes==0.45.5
+sentencepiece==0.1.99
+protobuf>=3.20,<5
+einops==0.6.1
+einops-exts==0.0.4
+timm==0.6.13
+shortuuid
+bert-score==0.3.13

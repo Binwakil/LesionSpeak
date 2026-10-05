@@ -1,0 +1,7 @@
+# CPU preprocessing, scoring, and tests (Python 3.10).
+numpy==1.26.4
+nibabel==5.4.2
+Pillow==10.4.0
+scipy>=1.11,<2
+nltk==3.9.4
+rouge-score==0.1.2

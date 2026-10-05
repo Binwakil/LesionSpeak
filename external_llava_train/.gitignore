@@ -10,8 +10,7 @@ dist
 *.json
 *.jsonl
 
-# Data
-!**/alpaca-data-conversation.json
+# Data files remain excluded by the public repository policy.
 
 # Editor
 .idea

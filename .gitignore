@@ -1,31 +1,71 @@
-# --- Python ---
-__pycache__/
-*.py[cod]
-*.egg-info/
-.ipynb_checkpoints/
-.venv/
-env/
+# Public source allowlist. All other content stays local by default.
+*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/requirements.txt
+!/requirements-training.txt
 
-# --- Model weights / checkpoints (never commit) ---
-*.bin
-*.pt
-*.pth
-*.safetensors
-checkpoints/
-models/
+# Researcher-facing commands.
+!/scripts/
+!/scripts/prepare_data.py
+!/scripts/lock_inputs.py
+!/scripts/score_reports.py
 
-# --- Large / derived data (BraTS-derived; not redistributed here) ---
-data/
+# Two explicit experiment protocols, their runnable code and configuration.
+!/experiments/
+!/experiments/hints/
+!/experiments/auxiliary/
+!/experiments/*/src/
+!/experiments/*/src/*.py
+!/experiments/*/configs/
+!/experiments/*/configs/pilot_protocol.json
+!/experiments/*/configs/validation_generation.json
+!/experiments/hints/tests/
+!/experiments/hints/tests/test_*.py
+!/tests/
+!/tests/test_*.py
+
+# Minimal vendored LLaVA package; retain upstream licensing.
+!/external_llava_train/
+!/external_llava_train/.gitignore
+!/external_llava_train/LICENSE
+!/external_llava_train/pyproject.toml
+!/external_llava_train/llava/
+!/external_llava_train/llava/*.py
+!/external_llava_train/llava/model/
+!/external_llava_train/llava/model/**/
+!/external_llava_train/llava/model/**/*.py
+!/external_llava_train/llava/train/
+!/external_llava_train/llava/train/*.py
+/external_llava_train/llava/train/train-old.py
+
+# Never expose data or local artifacts, even if they contain source-like files.
+[Dd]ata/
+[Dd]atasets/
+[Pp]rivate/
+[Mm]anuscript*/
+[Aa]nalysis/
+[Aa]nalyses/
+audits/
+reports/
+results/
+figures/
 rendered_images/
-*.nii
-*.nii.gz
-
-# --- Raw prediction dumps (contain generated + ground-truth report text) ---
-*_preds.json
+manifests/
 predictions/
-
-# --- Logs & scratch ---
-*.log
 outputs/
-*.zip
-.DS_Store
+runs/
+snapshots/
+__pycache__/
+*.egg-info/
+.venv/
+.env
+.env.*
+*.bak
+*.orig
+*.pre_debug_backup
+
+# One public README only.
+[Rr][Ee][Aa][Dd][Mm][Ee]*
+!/README.md

@@ -1,7 +1,0 @@
-{
-  "n_samples": 568,
-  "BLEU-1": 10.3,
-  "BLEU-4": 0.12,
-  "ROUGE-L": 15.06,
-  "BERTScore-F1": 34.21
-}

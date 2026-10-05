@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "split": "validation only",
+  "checkpoint": "best_adapter selected by plain validation loss",
+  "prompt": "val_FT.json human message only; no reference text in generation context",
+  "chat_template": "vicuna_v1",
+  "decoding": "greedy",
+  "num_beams": 1,
+  "max_new_tokens": 256,
+  "precision": "bfloat16; unmerged adapter",
+  "seed": 42,
+  "empty_outputs": "retain in denominator and record explicitly",
+  "token_cap_hits": "retain and flag; do not silently regenerate longer",
+  "clinical_evaluation": "not performed; automated research endpoints only"
+}

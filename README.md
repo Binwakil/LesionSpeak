@@ -1,110 +1,201 @@
 # LesionSpeak
 
-**Grounded brain-MRI lesion report generation by fine-tuning a vision–language model (LLaVA-1.5-7B) with LoRA.**
+Segmentation-derived training supervision for brain MRI finding generation with
+LLaVA-v1.5-7B and low-rank adaptation (LoRA).
 
-LesionSpeak adapts a general-purpose multimodal model into a radiology report generator for brain-tumor MRI. Given an MRI slice (optionally accompanied by a lightweight lesion "hint" such as a contour or coarse location cue), the model produces a free-text report describing the lesion's laterality, imaging modality/appearance, tumor class, and size. This repository contains the training, inference, evaluation, and ablation code, together with the aggregate metric results and final figures used in the manuscript.
+The public repository contains source code, configuration, and tests. MRI volumes,
+segmentation masks, reference findings, patient identifiers, generated findings,
+checkpoints, internal analyses, and manuscripts are excluded. Researchers supply
+locally authorized data and pretrained model files. Automated text agreement and
+image-dependence measurements do not establish clinical accuracy; no clinical
+reader evaluation was performed.
 
-> This is the **centralised LesionSpeak** codebase. Model weights, checkpoints, and the underlying BraTS-derived imaging data / report text are **not** included (see *Data & models* below).
+## Repository map
 
----
-
-## Method at a glance
-
-- **Backbone:** LLaVA-1.5-7B (CLIP ViT-L/14-336 vision tower + Vicuna/Mistral LLM + MLP projector).
-- **Adaptation:** LoRA (rank 32, α 64) on the attention and MLP projections across all layers (~80M trainable parameters); the vision tower and multimodal projector are handled per the LLaVA recipe.
-- **Task variants (ablations):**
-  - **LesionSpeak-FT** — image-only fine-tuned baseline (no hint at test time).
-  - **LesionSpeak-LA (hint-available setting)** — the model is given a lesion-location/attribute hint alongside the image.
-  - **LesionSpeak-LA+V-Mod / -Lat / -Class / -Full** — visual-hint (contour-rendered) variants that ground different report attributes (modality, laterality, class, or all).
-  - Attribute-isolation probes: **LS-Lat, LS-Mod, LS-Class**.
-- **Baselines:** zero-shot LLaVA-1.5-7B, and LLaVA-Med (medical VLM).
-
-### Headline results (test set)
-
-Report-quality metrics (per-sample averaged, ×100):
-
-| Condition | BLEU-1 | BLEU-4 | ROUGE-L | BERTScore-F1 |
-|---|---|---|---|---|
-| Zero-shot LLaVA-1.5-7B | 17.56 | 1.48 | 12.24 | 23.14 |
-| LLaVA-Med | 10.30 | 0.12 | 15.06 | 34.21 |
-| **LesionSpeak-FT** (image-only) | **30.88** | **9.12** | **33.47** | 57.07 |
-| LesionSpeak-LA (hint-available) | 34.61 | 10.82 | 34.59 | 57.58 |
-
-Grounding metrics (laterality accuracy, modality accuracy, lesion F1) for all ablation variants are in [`results/metrics/grounding_ablation_results.json`](results/metrics/grounding_ablation_results.json). Full per-condition report metrics are the `*_eval.json` / `ablation_summary.json` files in [`results/metrics/`](results/metrics/).
-
-> **Note on metric implementation:** BLEU/ROUGE-L are computed with NLTK sentence-level scoring (BLEU smoothing method 1) averaged per sample, and BERTScore uses a rescaled DistilBERT backbone via `eval/eval_lesionspeak.py`. These numbers are **not** directly comparable to the FedLesionSpeak follow-up study, which uses corpus-BLEU and a different BERTScore configuration.
-
----
-
-## Repository structure
-
-```
-LesionSpeak/
-├── scripts/                         # Data preparation
-│   ├── convert_autorg_to_lesionspeak.py    # AutoRG-Brain reports -> LesionSpeak samples
-│   ├── render_lesionspeak_pngs.py          # render MRI slices (+ optional lesion contour) to PNG
-│   ├── build_lesionspeak_llava_png_json.py # build LLaVA-format train/val/test JSON (image-only)
-│   └── build_lesionspeak_llava_hint_json.py# build hint-available variant JSON
-│
-├── external_llava_train/            # LLaVA-1.5 training harness (fork, Apache-2.0), code only
-│   ├── llava/                       # LLaVA model / training package
-│   ├── run_lesionspeak_full_train.sh       # main LoRA fine-tune (LesionSpeak-FT)
-│   ├── run_lesionspeak_hint_3epoch.sh      # hint-available training
-│   ├── run_lesionspeak_5epoch.sh, run_lesionspeak_bf16_lora.sh
-│   ├── run_lesionspeak_inference.py        # generate reports from a trained adapter
-│   ├── run_zeroshot_baseline.py            # zero-shot LLaVA baseline
-│   └── run_inference_*.py, predict.py, ...
-│
-├── step1_generate_ablation_jsons.py # Ablation pipeline (attribute / visual-hint variants)
-├── step2_train_ablations.sh         #   train all ablation conditions
-├── step3_ablation_inference.py      #   run inference for each condition
-├── step4_plot_ablation.py / _final.py
-├── run_ablation_direct.py
-├── run_grounding_ablation.py        # laterality / modality / lesion-F1 grounding evaluation
-├── analyze_modality_phrases.py      # text analysis of generated modality descriptions
-│
-├── eval/
-│   ├── eval_lesionspeak.py          # BLEU / ROUGE-L / BERTScore report metrics
-│   ├── eval_grounding.py            # attribute-grounding metrics
-│   └── generate_qualitative.py
-│
-├── generate_all_figures.py          # Figure generation
-├── generate_fig2_main_metrics.py
-├── generate_fig6_qualitative.py
-├── generate_qualitative_figure.py
-│
-└── results/
-    ├── metrics/                     # aggregate metric JSONs (numbers only)
-    └── figures/                     # final manuscript figures (PDF + PNG)
+```text
+README.md                         Setup, data contract, and workflow
+requirements.txt                  CPU preprocessing/scoring dependencies
+requirements-training.txt         Training and optional BERTScore dependencies
+scripts/
+  prepare_data.py                 Validate local records and patient partitions
+  lock_inputs.py                  Record hashes after input verification
+  score_reports.py                Score ID-aligned generated findings
+experiments/
+  hints/                         3x3 montage, neutral primary reporting prompt
+    configs/                     Training and generation settings
+    src/                         Preprocessing, decoder LoRA, inference, metrics
+    tests/                       Synthetic geometry, shuffling, and metric tests
+  auxiliary/                     2x2 montage, sequence metadata, auxiliary targets
+    configs/                     Training and generation settings
+    src/                         Direct/staged inference and vision-LoRA controls
+tests/                           Public data-contract and packaging tests
+external_llava_train/
+  llava/                         Vendored model and training implementation
+  pyproject.toml                 Package metadata
+  LICENSE                        Upstream Apache-2.0 license
+LICENSE                          Project Apache-2.0 license
 ```
 
-## Reproducing the pipeline
+Source in each experiment uses its own directory as a workspace. Generated
+`private/`, `manifests/`, `rendered_images/`, `audits/`, and `runs/` directories
+remain ignored. The two protocols have different input and training settings;
+compare models within the same protocol.
 
-The scripts were written for a single-GPU workstation and contain **absolute paths** (`/data/Projects/.../LesionSpeak_SERA`) and a conda environment name (`lesionspeak_clean`); adjust the `ROOT` path at the top of each script to your checkout before running.
+## Installation
 
-1. **Environment** — set up the LLaVA-1.5 training environment from `external_llava_train/` (see its `pyproject.toml` / `README.md`; PyTorch + `transformers` + `peft` + `deepspeed`, plus `nltk`, `rouge_score`, `bert_score` for evaluation).
-2. **Data prep** — obtain the source imaging/reports (below), then run `scripts/convert_autorg_to_lesionspeak.py` → `scripts/render_lesionspeak_pngs.py` → `scripts/build_lesionspeak_llava_png_json.py` (and `..._hint_json.py` for the hint-available variant).
-3. **Train** — `external_llava_train/run_lesionspeak_full_train.sh` for the main model; `step2_train_ablations.sh` for the ablation grid.
-4. **Infer** — `external_llava_train/run_lesionspeak_inference.py` / `step3_ablation_inference.py`.
-5. **Evaluate** — `eval/eval_lesionspeak.py` and `run_grounding_ablation.py`.
-6. **Figures** — `generate_all_figures.py`, `generate_fig2_main_metrics.py`, etc.
+Use Python 3.10. For CPU preprocessing, scoring, and tests:
 
-## Data & models
-
-- **Base weights:** LLaVA-1.5-7B (`liuhaotian/llava-v1.5-7b`) and the CLIP ViT-L/14-336 vision tower are downloaded from their original sources; they are not redistributed here.
-- **Imaging data & reports:** LesionSpeak is built on brain-tumor MRI (BraTS-style) with structured reports derived via AutoRG-Brain. The MRI volumes, rendered slices, and derived report text are subject to their original data-use agreements and are **not** included in this repository. Only aggregate metric summaries are published here; raw per-sample prediction/ground-truth dumps are intentionally excluded.
-
-## License & acknowledgements
-
-Code in `external_llava_train/` derives from **LLaVA** (Apache-2.0); the Apache-2.0 `LICENSE` is included at the repository root and applies to this project. LesionSpeak builds on LLaVA, LLaVA-Med, CLIP, and the BraTS / AutoRG-Brain data ecosystems — please cite those works alongside this repository.
-
-## Citation
-
-```bibtex
-@misc{lesionspeak,
-  title  = {LesionSpeak: Grounded Brain-MRI Lesion Report Generation with a Fine-Tuned Vision-Language Model},
-  author = {Wakili, Almustapha and collaborators},
-  year   = {2026},
-  note   = {Code: https://github.com/<your-org>/LesionSpeak}
-}
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 ```
+
+For training and inference, use a CUDA-capable environment and install:
+
+```bash
+python -m pip install -r requirements-training.txt
+python -m pip install --no-deps -e external_llava_train
+export LESIONSPEAK_MODEL_PATH=/absolute/path/to/llava-v1.5-7b
+```
+
+Obtain LLaVA-v1.5-7B and its CLIP ViT-L/14-336 vision tower under their source
+terms. The runners load the base model locally and enable Hugging Face offline
+mode: cache the vision-tower files in advance, or configure a local vision-tower
+path in your local base-model configuration. Training uses bfloat16, batch size 1,
+eight accumulation steps, and a 2,048-token context. The study used one RTX 3090
+(24 GB) per run. GPU training is separate from the CPU checks below.
+
+## Prepare local data
+
+Obtain the MRI, segmentation, and sequence-specific findings through the
+[AutoRG-Brain project](https://github.com/ljy19970415/AutoRG-Brain) and its source
+datasets, following their access and reuse terms. This repository does not
+redistribute those data or the original patient split identifiers.
+
+Create an ignored file such as `data/registry.json`: a JSON array with one record
+per MRI sequence. Required fields are:
+
+| Field | Meaning |
+|---|---|
+| `id` | Unique, deidentified record identifier |
+| `patient_root` | Stable patient identifier shared by all of that patient's sequences |
+| `split` | `train`, `val`, or `test`; a patient must occur in exactly one partition |
+| `cohort` | `GLI`, `MEN`, `MET`, or `WMH` (selects the segmentation label dictionary) |
+| `sequence` | `t1n`, `t1c`, `t2w`, or `t2f` |
+| `source_mri` | NIfTI path, absolute or relative to the registry file |
+| `reference` | Sequence-specific finding text |
+| `evaluation_segmentation` | Aligned segmentation path for training/validation only |
+
+All three partitions must be nonempty. Test segmentation paths are discarded by
+the preparation command and never read by the montage builder. Validation masks
+support offline diagnostics; they are not inputs to primary inference. Use the
+same patient partitions when comparing protocols. Missing source reports should
+be resolved or excluded before creating this registry; do not fabricate targets.
+
+Initialize and verify the auxiliary inputs:
+
+```bash
+python scripts/prepare_data.py --pipeline auxiliary --registry data/registry.json
+python experiments/auxiliary/src/build_inputs.py --workers 4
+python experiments/auxiliary/src/verify_inputs.py
+python experiments/auxiliary/src/audit_tokenization.py
+python scripts/lock_inputs.py --pipeline auxiliary
+python experiments/auxiliary/src/build_aux.py
+python experiments/auxiliary/src/build_validation_controls.py
+```
+
+For the hint protocol, substitute `hints` for `auxiliary` and omit `build_aux.py`.
+The commands refuse to overwrite completed registries, input locks, or run
+outputs. Use a fresh working copy for a new data/protocol version. Input hashes
+are generated from your local data; none of the original private manifests or
+study-machine paths is required.
+
+The image-replacement control requires a cross-patient permutation within each
+validation cohort/sequence group. It fails explicitly when such a permutation is
+impossible (for example, a group containing only one patient).
+
+## Train and generate
+
+The entry-point name `run_pilot` is retained from the implementation; without
+`--smoke` it executes the configured training budget, selects the checkpoint with
+minimum plain-validation loss, and writes an adapter under `runs/pilot/`.
+
+Auxiliary protocol, seed 42:
+
+```bash
+# Report-only baseline: frozen encoder, trainable projector, decoder LoRA.
+python experiments/auxiliary/src/run_pilot.py --condition FT --seed 42
+python experiments/auxiliary/src/generate_validation.py --conditions FT --seed 42
+
+# Attribute supervision, trainable projector, decoder and vision LoRA.
+python experiments/auxiliary/src/run_pilot_vt.py --condition Aux-LA-VT --seed 42
+python experiments/auxiliary/src/generate_vt.py --condition Aux-LA-VT --seed 42 --modes staged staged_shuffled
+```
+
+`FT-VT` uses `run_pilot_vt.py` and `generate_vt.py --modes direct direct_shuffled`.
+`Aux-LA` uses `run_pilot_aux.py` and `generate_aux.py`. These provide the vision
+adaptation and auxiliary-supervision controls. Staged inference generates its own
+side and compartment answers before the finding; no ground-truth answers enter
+the generation prompt. Direct and staged inference use different turn budgets.
+
+Hint protocol:
+
+```bash
+python experiments/hints/src/run_pilot.py --condition FT --seed 42
+python experiments/hints/src/generate_validation.py --conditions FT --seed 42
+```
+
+Other hint conditions are `Lat`, `Mod`, `LA`, `Contour-NoHint`, and `Contour-Mod`.
+Repeat with seeds 43 and 44 for training-seed variation. A training `--smoke` run
+uses two optimizer steps and writes to `runs/smoke/`; it is not a full checkpoint
+for the validation-generation commands.
+
+The provided generation runners operate on validation data. This public package
+does not launch the study-specific test queues or regenerate published scores
+from unavailable patient splits.
+
+## Score predictions
+
+Predictions are JSON Lines records containing `id` and `prediction`. The reference
+manifest uses LLaVA records with `id`, `image`, and `conversations`. For example:
+
+```bash
+python scripts/score_reports.py \
+  --references experiments/auxiliary/manifests/val_FT.json \
+  --predictions experiments/auxiliary/runs/pilot/Aux-LA-VT_seed42/aux_staged/predictions.jsonl \
+  --output outputs/auxiliary_seed42_metrics.json
+```
+
+Scoring rejects missing, extra, or duplicate identifiers and retains empty
+outputs. It reports corpus BLEU-1/4 (lowercase whitespace tokens, NLTK method-1
+smoothing), stemmed mean ROUGE-L, output diversity, and whole-word reference-text
+laterality agreement. Add `--bertscore` to compute baseline-rescaled DistilBERT
+BERTScore-F1; this requires its model files and the training/scoring dependencies.
+Scores use a 0--100 scale where applicable. Laterality eligibility requires exactly
+one of “left” or “right” in the reference; this rule does not resolve negation or
+regional localization.
+
+`clustered_uncertainty.py` in either experiment implements paired patient-cluster
+bootstrap intervals for additive per-record endpoints. These intervals condition
+on supplied checkpoints; they do not include training-seed uncertainty. Do not
+apply the additive bootstrap directly to corpus BLEU.
+
+## CPU checks
+
+```bash
+python -m unittest discover -s experiments/hints/tests -v
+python -m unittest discover -s tests -v
+```
+
+Tests use synthetic arrays and text, with no patient data or model downloads.
+GPU training, model loading, and clinical assessment are outside these checks.
+
+## License and attribution
+
+Project code is distributed under [Apache-2.0](LICENSE). The vendored LLaVA code
+retains its [upstream license](external_llava_train/LICENSE) and copyright notices.
+Dataset and pretrained-weight licenses are separate; this source-code license
+does not grant rights to redistribute either. See the
+[upstream LLaVA repository](https://github.com/haotian-liu/LLaVA) for model access
+and attribution.
