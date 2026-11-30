@@ -1,0 +1,4 @@
+# Install requirements.txt and requirements-training.txt first.
+# Keep the Hub compatible with the study's Transformers/PEFT versions.
+huggingface-hub==0.36.2
+gradio==5.50.0

@@ -1,0 +1,23 @@
+{
+  "base_model": "liuhaotian/llava-v1.5-7b",
+  "base_revision": "4481d270cc22fd5c4d1bb5df129622006ccd9234",
+  "vision_model": "openai/clip-vit-large-patch14-336",
+  "vision_revision": "ce19dc912ca5cd21c8a653c79e251e808ccabcd1",
+  "models": {
+    "42": {
+      "repo_id": null,
+      "revision": null,
+      "sha256": "f999aa61b2282343b880c84fc4235c8e2299f24dfb4ff626a042584cf3a36c64"
+    },
+    "43": {
+      "repo_id": null,
+      "revision": null,
+      "sha256": "0e986f80289241f2996156878f7d34c0c9d16b351d9939cfd0386c927e05e6dc"
+    },
+    "44": {
+      "repo_id": null,
+      "revision": null,
+      "sha256": "3a8a53eb06ba9308461816837409192319c826c2ec93468ab28fcfb86aa25cef"
+    }
+  }
+}

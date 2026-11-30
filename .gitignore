@@ -5,12 +5,18 @@
 !/LICENSE
 !/requirements.txt
 !/requirements-training.txt
+!/requirements-demo.txt
+!/app.py
+!/lesionspeak/
+!/lesionspeak/*.py
+!/lesionspeak/checkpoints.json
 
 # Researcher-facing commands.
 !/scripts/
 !/scripts/prepare_data.py
 !/scripts/lock_inputs.py
 !/scripts/score_reports.py
+!/scripts/release_checkpoints.py
 
 # Two explicit experiment protocols, their runnable code and configuration.
 !/experiments/

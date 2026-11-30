@@ -3,23 +3,126 @@
 Segmentation-derived training supervision for brain MRI finding generation with
 LLaVA-v1.5-7B and low-rank adaptation (LoRA).
 
-The public repository contains source code, configuration, and tests. MRI volumes,
-segmentation masks, reference findings, patient identifiers, generated findings,
-checkpoints, internal analyses, and manuscripts are excluded. Researchers supply
-locally authorized data and pretrained model files. Automated text agreement and
-image-dependence measurements do not establish clinical accuracy; no clinical
-reader evaluation was performed.
+Published in **Smart Health 42 (2026), 100734**:
+[paper](https://doi.org/10.1016/j.smhl.2026.100734) ·
+[preprint](https://arxiv.org/abs/2611.36529).
+
+This repository contains a local inference frontend, preprocessing and training
+code, configuration, and tests. MRI volumes, masks, reference findings, patient
+identifiers, generated findings, internal analyses, and manuscripts stay outside
+Git. Selected model adapters are distributed separately when released below.
+Automated text agreement and image-dependence measurements do not establish
+clinical accuracy; no clinical reader evaluation was performed.
+
+## Try the model in your browser
+
+Use Linux, Python 3.10, a CUDA GPU supporting bfloat16 (24 GB VRAM recommended),
+at least 32 GB system RAM, and approximately 20 GB free disk for model caches and
+dependencies. Supply one authorized, deidentified 3D NIfTI MRI; no segmentation
+mask or reference finding is needed for inference.
+
+```bash
+git clone https://github.com/Binwakil/LesionSpeak.git
+cd LesionSpeak
+python3.10 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt -r requirements-training.txt -r requirements-demo.txt
+python -m pip install --no-deps -e external_llava_train
+python app.py --seed 42
+```
+
+The default command requires a published checkpoint listed below. Until then,
+use `--adapter /absolute/path/to/selected/best_adapter` with an existing selected
+checkpoint; the app verifies its weight checksum.
+
+Open **http://127.0.0.1:7860**. Upload a `.nii` or `.nii.gz` volume, select native
+T1, post-contrast T1, T2, or FLAIR, and click **Generate finding**. The frontend
+previews the MRI-only four-plane montage and displays the model's predicted
+hemisphere, compartments, and finding. Sequence identity is supplied metadata.
+These outputs are experimental and can be incorrect.
+
+The first generation downloads the pinned base model, CLIP tower, and selected
+adapter into the Hugging Face cache. Loading and generation run on your GPU.
+The app binds to localhost, disables Gradio analytics, and creates no public
+share link. Uploaded files and previews are temporarily cached locally; expired
+files are deleted after one hour while the app runs. Clear the Gradio temporary
+cache after stopping the app if immediate removal is required.
+
+Use `--seed 43` or `--seed 44` when starting a separate run to compare training
+seeds. The app keeps one checkpoint in GPU memory. `--base /path/to/llava-v1.5-7b`
+(or `LESIONSPEAK_MODEL_PATH`) uses an existing local base model. `--device cuda:1`
+selects another GPU. All three releases require the same original LLaVA base;
+they are not standalone Transformers checkpoints.
+
+For a remote GPU machine, keep the default localhost binding and forward the
+port from your own computer:
+
+```bash
+ssh -N -L 7860:127.0.0.1:7860 user@gpu-host
+```
+
+For command-line inference with the same preprocessing and prompts:
+
+```bash
+python -m lesionspeak.inference --mri /path/to/volume.nii.gz --sequence t2f --seed 42
+```
+
+Sequence codes are `t1n`, `t1c`, `t2w`, and `t2f`. The command prints JSON. Add
+`--adapter` and `--base` for local files. Cache models once before using
+`HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1` in an offline environment. CPU-only
+inference and quantized inference are not part of this reference implementation.
+
+## Checkpoints
+
+<!-- CHECKPOINT_RELEASES_START -->
+The three selected **Aux-LA-VT** adapters (training seeds 42, 43, and 44) are
+prepared for release. **Hugging Face publication is pending account access**;
+no public model download is claimed yet.
+<!-- CHECKPOINT_RELEASES_END -->
+
+Each adapter includes decoder LoRA, vision LoRA, and the trained multimodal
+projector, approximately 400 MB per seed. Base weights and patient data are not
+bundled. Checkpoints were selected by minimum validation loss at optimizer step
+484. The loader initializes CLIP before loading PEFT so the vision adapters are
+restored. It uses the study's 2×2 MRI renderer, Vicuna-v1 conversation, greedy
+decoding, and three turns of up to 256 new tokens each.
+
+[lesionspeak/checkpoints.json](lesionspeak/checkpoints.json) records weight
+SHA-256 checksums and, after publication, immutable Hugging Face revisions.
+The base is [LLaVA-v1.5-7B](https://huggingface.co/liuhaotian/llava-v1.5-7b), with
+[CLIP ViT-L/14-336](https://huggingface.co/openai/clip-vit-large-patch14-336).
+Model terms are separate from the code license: the Llama 2 Community License
+and its acceptable-use requirements apply to the base-derived adapters.
+
+## Citation
+
+```bibtex
+@article{wakili2026lesionspeak,
+  title = {LesionSpeak: Segmentation-guided LoRA adaptation of a vision-language model for grounded brain MRI report generation},
+  author = {Wakili, Almustapha A. and Adam, Muhammad and Akan, Julius and Jo, Stephanie Y. and Zhang, Lei and Jung, Woosub},
+  journal = {Smart Health},
+  volume = {42},
+  pages = {100734},
+  year = {2026},
+  doi = {10.1016/j.smhl.2026.100734}
+}
+```
 
 ## Repository map
 
 ```text
 README.md                         Setup, data contract, and workflow
+app.py                            Local browser frontend
+lesionspeak/                      Inference and checkpoint registry
 requirements.txt                  CPU preprocessing/scoring dependencies
 requirements-training.txt         Training and optional BERTScore dependencies
+requirements-demo.txt             Local frontend dependencies
 scripts/
   prepare_data.py                 Validate local records and patient partitions
   lock_inputs.py                  Record hashes after input verification
   score_reports.py                Score ID-aligned generated findings
+  release_checkpoints.py          Export/publish selected adapters without data
 experiments/
   hints/                         3x3 montage, neutral primary reporting prompt
     configs/                     Training and generation settings
@@ -190,6 +293,31 @@ python -m unittest discover -s tests -v
 
 Tests use synthetic arrays and text, with no patient data or model downloads.
 GPU training, model loading, and clinical assessment are outside these checks.
+
+## Maintainer checkpoint release
+
+The release helper exports only adapter weights, sanitized configuration, model
+card, license, notice, and selection provenance. It verifies the selected weight
+hashes and leaves the source checkpoints unchanged. Run with private source paths
+on the training machine; do not commit the export directory:
+
+```bash
+python scripts/release_checkpoints.py \
+  --source-runs /path/to/runs/pilot \
+  --protocol /path/to/test_protocol.json \
+  --output releases/huggingface
+hf auth login
+python scripts/release_checkpoints.py \
+  --source-runs /path/to/runs/pilot \
+  --protocol /path/to/test_protocol.json \
+  --output releases/huggingface --reuse-export \
+  --namespace YOUR_HF_NAMESPACE --upload
+```
+
+The upload command requires model-repository write access. It verifies anonymous
+access and the hosted weight checksum before recording the model URL and commit
+in the checkpoint registry and updating the release table above. Never commit
+tokens, model caches, uploads, or patient data.
 
 ## License and attribution
 
