@@ -16,6 +16,10 @@ clinical accuracy; no clinical reader evaluation was performed.
 
 ## Try the model in your browser
 
+![LesionSpeak local frontend with MRI upload, sequence selection, montage preview, and generated finding fields](assets/frontend.png)
+
+*Local research interface before uploading an MRI. The screenshot contains no patient data.*
+
 Use Linux, Python 3.10, a CUDA GPU supporting bfloat16 (24 GB VRAM recommended),
 at least 32 GB system RAM, and approximately 20 GB free disk for model caches and
 dependencies. Supply one authorized, deidentified 3D NIfTI MRI; no segmentation
