@@ -10,7 +10,7 @@ Published in **Smart Health 42 (2026), 100734**:
 This repository contains a local inference frontend, preprocessing and training
 code, configuration, and tests. MRI volumes, masks, reference findings, patient
 identifiers, generated findings, internal analyses, and manuscripts stay outside
-Git. Selected model adapters are distributed separately when released below.
+Git. Selected model adapters are available on Hugging Face, linked below.
 Automated text agreement and image-dependence measurements do not establish
 clinical accuracy; no clinical reader evaluation was performed.
 
@@ -32,9 +32,10 @@ python -m pip install --no-deps -e external_llava_train
 python app.py --seed 42
 ```
 
-The default command requires a published checkpoint listed below. Until then,
-use `--adapter /absolute/path/to/selected/best_adapter` with an existing selected
-checkpoint; the app verifies its weight checksum.
+The default command downloads the published seed-42 checkpoint automatically;
+no Hugging Face login is required. To use an existing selected local checkpoint,
+add `--adapter /absolute/path/to/selected/best_adapter`. The app verifies its
+weight checksum in either case.
 
 Open **http://127.0.0.1:7860**. Upload a `.nii` or `.nii.gz` volume, select native
 T1, post-contrast T1, T2, or FLAIR, and click **Generate finding**. The frontend
@@ -76,9 +77,11 @@ inference and quantized inference are not part of this reference implementation.
 ## Checkpoints
 
 <!-- CHECKPOINT_RELEASES_START -->
-The three selected **Aux-LA-VT** adapters (training seeds 42, 43, and 44) are
-prepared for release. **Hugging Face publication is pending account access**;
-no public model download is claimed yet.
+| Model | Training seed | Download |
+|---|---|---|
+| Aux-LA-VT | 42 | [Hugging Face](https://huggingface.co/awakili/LesionSpeak-Aux-LA-VT-seed42) |
+| Aux-LA-VT | 43 | [Hugging Face](https://huggingface.co/awakili/LesionSpeak-Aux-LA-VT-seed43) |
+| Aux-LA-VT | 44 | [Hugging Face](https://huggingface.co/awakili/LesionSpeak-Aux-LA-VT-seed44) |
 <!-- CHECKPOINT_RELEASES_END -->
 
 Each adapter includes decoder LoRA, vision LoRA, and the trained multimodal
@@ -89,7 +92,7 @@ restored. It uses the study's 2×2 MRI renderer, Vicuna-v1 conversation, greedy
 decoding, and three turns of up to 256 new tokens each.
 
 [lesionspeak/checkpoints.json](lesionspeak/checkpoints.json) records weight
-SHA-256 checksums and, after publication, immutable Hugging Face revisions.
+SHA-256 checksums and immutable Hugging Face revisions.
 The base is [LLaVA-v1.5-7B](https://huggingface.co/liuhaotian/llava-v1.5-7b), with
 [CLIP ViT-L/14-336](https://huggingface.co/openai/clip-vit-large-patch14-336).
 Model terms are separate from the code license: the Llama 2 Community License

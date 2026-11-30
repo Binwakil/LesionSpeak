@@ -5,18 +5,18 @@
   "vision_revision": "ce19dc912ca5cd21c8a653c79e251e808ccabcd1",
   "models": {
     "42": {
-      "repo_id": null,
-      "revision": null,
+      "repo_id": "awakili/LesionSpeak-Aux-LA-VT-seed42",
+      "revision": "6fd954a0960df8fe57ecd1ab8f10f1b7fb9be4d4",
       "sha256": "f999aa61b2282343b880c84fc4235c8e2299f24dfb4ff626a042584cf3a36c64"
     },
     "43": {
-      "repo_id": null,
-      "revision": null,
+      "repo_id": "awakili/LesionSpeak-Aux-LA-VT-seed43",
+      "revision": "91163a5a55364672db31e4bfd8d37c5a153ba4ef",
       "sha256": "0e986f80289241f2996156878f7d34c0c9d16b351d9939cfd0386c927e05e6dc"
     },
     "44": {
-      "repo_id": null,
-      "revision": null,
+      "repo_id": "awakili/LesionSpeak-Aux-LA-VT-seed44",
+      "revision": "899c415ce5648cf39f79b73bc55b24c6242103d3",
       "sha256": "3a8a53eb06ba9308461816837409192319c826c2ec93468ab28fcfb86aa25cef"
     }
   }
