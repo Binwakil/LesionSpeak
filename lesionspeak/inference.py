@@ -76,10 +76,16 @@ class Predictor:
         from llava.model import LlavaLlamaForCausalLM
         from llava.model.language_model.llava_llama import LlavaConfig
 
-        if not torch.cuda.is_available() or not self.device.startswith('cuda'):
-            raise RuntimeError('This reference implementation requires a CUDA GPU (24 GB recommended)')
-        if not torch.cuda.is_bf16_supported():
-            raise RuntimeError('A GPU supporting bfloat16 is required by the study protocol')
+        if self.device == 'cpu':
+            # Opt-in CPU fallback: float32 (CPU bfloat16 is slow or unsupported). Much slower
+            # than the GPU protocol and not bit-identical to its bfloat16 outputs.
+            self.dtype = torch.float32
+        else:
+            if not torch.cuda.is_available() or not self.device.startswith('cuda'):
+                raise RuntimeError('This reference implementation requires a CUDA GPU (24 GB recommended); use --device cpu for a slow CPU fallback')
+            if not torch.cuda.is_bf16_supported():
+                raise RuntimeError('A GPU supporting bfloat16 is required by the study protocol')
+            self.dtype = torch.bfloat16
         spec = registry()
         entry = spec['models'][str(self.seed)]
         adapter = self.adapter
@@ -102,7 +108,7 @@ class Predictor:
         config._attn_implementation = 'eager'
         set_seed(42)  # Generation seed, independent of the adapter's training seed.
         model = LlavaLlamaForCausalLM.from_pretrained(
-            base, config=config, torch_dtype=torch.bfloat16,
+            base, config=config, torch_dtype=self.dtype,
             low_cpu_mem_usage=True, attn_implementation='eager')
         if model.config._attn_implementation != 'eager':
             raise RuntimeError('Expected the study\'s eager attention implementation')
@@ -112,7 +118,7 @@ class Predictor:
         self.processor = tower.image_processor
         # Initialize CLIP BEFORE loading PEFT, otherwise vision adapter keys are lost.
         model = PeftModel.from_pretrained(model, str(adapter), is_trainable=False)
-        model = model.to(device=self.device, dtype=torch.bfloat16).eval()
+        model = model.to(device=self.device, dtype=self.dtype).eval()
         self.tokenizer = AutoTokenizer.from_pretrained(base, use_fast=False)
         self.tokenizer.pad_token = self.tokenizer.unk_token
         self.model = model.get_base_model()
@@ -120,7 +126,8 @@ class Predictor:
         self.model.config.tokenizer_model_max_length = 2048
         self.model.config.tokenizer_padding_side = 'right'
 
-    def predict_montage(self, montage, sequence):
+    def predict_montage(self, montage, sequence, on_answer=None):
+        """on_answer(turn_index, text) is called after each of the three turns, if given."""
         if sequence not in SEQUENCES:
             raise ValueError(f'Unknown MRI sequence: {sequence}')
         if montage.size != (336, 336):
@@ -131,7 +138,7 @@ class Predictor:
         with self.lock:
             self._load()
             pixels = self.processor.preprocess(montage.convert('RGB'), return_tensors='pt')['pixel_values']
-            pixels = pixels.to(device=self.device, dtype=torch.bfloat16)
+            pixels = pixels.to(device=self.device, dtype=self.dtype)
             chat = conversation.conv_templates['vicuna_v1'].copy()
             answers = []
             capped = []
@@ -153,13 +160,15 @@ class Predictor:
                 text = self.tokenizer.decode(tokens, skip_special_tokens=True).strip()
                 chat.messages[-1][1] = text
                 answers.append(text)
+                if on_answer is not None:
+                    on_answer(len(answers) - 1, text)
                 capped.append(len(tokens) >= 256 and tokens[-1] != self.tokenizer.eos_token_id)
         return dict(hemisphere=answers[0], compartments=answers[1], finding=answers[2],
                     seed=self.seed, token_cap_reached=any(capped))
 
-    def predict(self, path, sequence):
+    def predict(self, path, sequence, on_answer=None):
         montage, metadata = prepare_mri(path)
-        result = self.predict_montage(montage, sequence)
+        result = self.predict_montage(montage, sequence, on_answer)
         result['preprocessing'] = metadata
         return montage, result
 
@@ -171,7 +180,7 @@ def main():
     parser.add_argument('--seed', type=int, choices=[42, 43, 44], default=42)
     parser.add_argument('--adapter', help='Optional selected local adapter directory')
     parser.add_argument('--base', help='Optional local LLaVA-v1.5-7B directory')
-    parser.add_argument('--device', default='cuda:0')
+    parser.add_argument('--device', default='cuda:0', help='cuda:N (study protocol, bfloat16) or cpu (slow float32 fallback)')
     args = parser.parse_args()
     predictor = Predictor(args.seed, args.adapter, args.base, args.device)
     _, result = predictor.predict(args.mri, args.sequence)

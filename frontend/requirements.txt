@@ -1,0 +1,4 @@
+# Install requirements.txt, requirements-training.txt and requirements-demo.txt first.
+fastapi==0.125.0
+uvicorn==0.41.0
+python-multipart==0.0.22

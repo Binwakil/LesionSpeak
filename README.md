@@ -76,7 +76,62 @@ python -m lesionspeak.inference --mri /path/to/volume.nii.gz --sequence t2f --se
 Sequence codes are `t1n`, `t1c`, `t2w`, and `t2f`. The command prints JSON. Add
 `--adapter` and `--base` for local files. Cache models once before using
 `HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1` in an offline environment. CPU-only
-inference and quantized inference are not part of this reference implementation.
+inference and quantized inference are not part of the study protocol. Add
+`--device cpu` for a slow float32 fallback: it needs about 32 GB of free RAM,
+takes several minutes per study, and its wording can differ slightly from the
+bfloat16 GPU outputs reported in the paper.
+
+### Research frontend (React)
+
+A second, richer interface for the same checkpoints lives in [`frontend/`](frontend/).
+It uses the same preprocessing, prompts and checksum-verified adapters as
+`app.py` and `lesionspeak.inference`, and adds a radiology-style volume viewer,
+the montage the model actually reads, a streamed three-turn reading, and report
+export.
+
+![LesionSpeak research frontend: volume viewer, model-input montage with the predicted side shaded, staged hemisphere, compartments and finding answers, structured reading and report export](assets/frontend-react.png)
+
+*Seed-42 output on CPU for a synthetic test volume: the public MNI152 template
+with an artificial ring-enhancing lesion added in the left frontal lobe. It
+contains no patient data. The model answers "right" for this lesion. The
+shading of the predicted side on the montage makes this laterality error easy
+to see; a synthetic lesion on a template brain is also far from the training
+data. Outputs can be wrong and are not clinical readings.*
+
+- **Volume viewer** (NiiVue, WebGL): axial, coronal, sagittal and multiplanar
+  views, radiological or neurological convention, scroll through slices and
+  drag to adjust contrast.
+- **Model input**: the 2×2 montage of four axial planes the model receives,
+  with plane chips that move the viewer to each plane. When the model answers
+  the hemisphere question, that side of each tile is shaded.
+- **Staged reading**: hemisphere, then compartments, then the finding, each
+  shown as soon as it is generated. Choose training seed 42, 43 or 44.
+- **Structured reading**: side, location, size, signal, enhancement, oedema,
+  mass effect, midline shift and margins pulled from the finding by keyword
+  rules, with a check that the finding names the same side as the hemisphere
+  answer. These rules are a display aid, not part of the paper's evaluation.
+- **Report**: download as TXT or PDF, or open a print view. Each report
+  includes the study details, the montage, the three answers and the
+  checkpoint used.
+
+![Report export as PDF](assets/frontend-react-report.png)
+
+Install the Python packages above, plus Node.js 18 or newer to build the UI once:
+
+```bash
+python -m pip install -r frontend/requirements.txt
+cd frontend/web && npm ci && npm run build && cd ../..
+python frontend/server.py --seed 42                 # CUDA GPU, study protocol
+python frontend/server.py --seed 42 --device cpu    # slow float32 fallback
+```
+
+Open **http://127.0.0.1:7861**. The server takes the same `--adapter` and `--base`
+options as `app.py` (`--adapter` applies to the `--seed` checkpoint; the other
+seeds download from Hugging Face when chosen in the page), binds to localhost
+only, and keeps one checkpoint in memory at a time. Uploads go to a temporary folder
+that is deleted after one hour, when you remove the study in the page, or when
+the server stops. For UI development, `npm run dev` serves the page on port 5173
+and forwards API calls to the running server.
 
 ## Checkpoints
 
@@ -120,7 +175,11 @@ and its acceptable-use requirements apply to the base-derived adapters.
 
 ```text
 README.md                         Setup, data contract, and workflow
-app.py                            Local browser frontend
+app.py                            Local browser frontend (Gradio)
+frontend/                         Research frontend (React + FastAPI)
+  server.py                       Local API around lesionspeak.inference
+  findings.py                     Keyword reading of a finding for display
+  web/                            React/TypeScript UI with the NiiVue viewer
 lesionspeak/                      Inference and checkpoint registry
 requirements.txt                  CPU preprocessing/scoring dependencies
 requirements-training.txt         Training and optional BERTScore dependencies
