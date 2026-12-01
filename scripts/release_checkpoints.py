@@ -51,14 +51,14 @@ are not included.
 
 ## Run locally
 
-Follow the repository README to install Python 3.10 and the pinned dependencies.
-Then, from the repository root:
+Follow the [React frontend setup](https://github.com/Binwakil/LesionSpeak#try-the-model-in-your-browser)
+to install dependencies and build the app. Then, from the repository root:
 
 ```bash
-python app.py --seed {seed}
+python frontend/server.py --seed {seed}
 ```
 
-Open http://127.0.0.1:7860, upload an authorized, deidentified 3D `.nii` or `.nii.gz`
+Open http://127.0.0.1:7861, upload an authorized, deidentified 3D `.nii` or `.nii.gz`
 MRI, choose its acquisition sequence, and generate a finding. A CUDA GPU with
 24 GB VRAM is recommended. The first run downloads the base and adapter weights.
 There is no hosted inference endpoint for this release.

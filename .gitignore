@@ -5,10 +5,7 @@
 !/LICENSE
 !/requirements.txt
 !/requirements-training.txt
-!/requirements-demo.txt
-!/app.py
 !/assets/
-!/assets/frontend.png
 !/assets/frontend-react.png
 !/assets/frontend-react-report.png
 !/frontend/

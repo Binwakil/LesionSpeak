@@ -16,14 +16,14 @@ clinical accuracy; no clinical reader evaluation was performed.
 
 ## Try the model in your browser
 
-![LesionSpeak local frontend with MRI upload, sequence selection, montage preview, and generated finding fields](assets/frontend.png)
+The React app runs locally with a FastAPI backend. It includes a 3D volume
+viewer, the four-plane montage the model reads, staged answers for hemisphere,
+compartments and finding, and TXT, PDF and print export.
 
-*Local research interface before uploading an MRI. The screenshot contains no patient data.*
-
-Use Linux, Python 3.10, a CUDA GPU supporting bfloat16 (24 GB VRAM recommended),
-at least 32 GB system RAM, and approximately 20 GB free disk for model caches and
-dependencies. Supply one authorized, deidentified 3D NIfTI MRI; no segmentation
-mask or reference finding is needed for inference.
+Use Linux, Python 3.10 and Node.js 22 or later. For the study's bfloat16 GPU
+protocol, use a CUDA GPU with bfloat16 support (24 GB VRAM recommended). Allow
+at least 32 GB of system RAM and about 20 GB of free disk for the weights and
+dependencies.
 
 ```bash
 git clone https://github.com/Binwakil/LesionSpeak.git
@@ -31,107 +31,64 @@ cd LesionSpeak
 python3.10 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt -r requirements-training.txt -r requirements-demo.txt
+python -m pip install -r frontend/requirements.txt
 python -m pip install --no-deps -e external_llava_train
-python app.py --seed 42
+npm --prefix frontend/web ci
+npm --prefix frontend/web run build
+python frontend/server.py --seed 42
 ```
 
-The default command downloads the published seed-42 checkpoint automatically;
-no Hugging Face login is required. To use an existing selected local checkpoint,
-add `--adapter /absolute/path/to/selected/best_adapter`. The app verifies its
-weight checksum in either case.
+Open [http://127.0.0.1:7861](http://127.0.0.1:7861). Upload one authorized,
+deidentified 3D NIfTI MRI (`.nii` or `.nii.gz`), confirm its acquisition sequence,
+and click **Generate finding**. Choose seed 42, 43 or 44 in the app. The first
+generation downloads the pinned LLaVA base, CLIP vision tower and selected adapter
+from Hugging Face. The downloads are public. The loader verifies the adapter's
+checksum and keeps one checkpoint in memory at a time.
 
-Open **http://127.0.0.1:7860**. Upload a `.nii` or `.nii.gz` volume, select native
-T1, post-contrast T1, T2, or FLAIR, and click **Generate finding**. The frontend
-previews the MRI-only four-plane montage and displays the model's predicted
-hemisphere, compartments, and finding. Sequence identity is supplied metadata.
-These outputs are experimental and can be incorrect.
+- Use `--device cpu` for a slower float32 run with about 32 GB of free RAM.
+  Output wording can differ from the study's GPU results.
+- Use `--base /path/to/llava-v1.5-7b` or `LESIONSPEAK_MODEL_PATH` for a local
+  base. `--adapter /path/to/best_adapter` loads a local adapter for the seed
+  passed to `--seed`.
+- For a remote GPU host, forward the app's localhost port from your computer:
+  `ssh -N -L 7861:127.0.0.1:7861 user@gpu-host`.
 
-The first generation downloads the pinned base model, CLIP tower, and selected
-adapter into the Hugging Face cache. Loading and generation run on your GPU.
-The app binds to localhost, disables Gradio analytics, and creates no public
-share link. Uploaded files and previews are temporarily cached locally; expired
-files are deleted after one hour while the app runs. Clear the Gradio temporary
-cache after stopping the app if immediate removal is required.
+The server binds to localhost. It stores uploads temporarily on the same
+machine. Removing a study or stopping the server deletes its files. Each new
+upload also clears studies older than one hour.
 
-Use `--seed 43` or `--seed 44` when starting a separate run to compare training
-seeds. The app keeps one checkpoint in GPU memory. `--base /path/to/llava-v1.5-7b`
-(or `LESIONSPEAK_MODEL_PATH`) uses an existing local base model. `--device cuda:1`
-selects another GPU. All three releases require the same original LLaVA base;
-they are not standalone Transformers checkpoints.
+![LesionSpeak research frontend with a volume viewer, model-input montage, staged answers and report export](assets/frontend-react.png)
 
-For a remote GPU machine, keep the default localhost binding and forward the
-port from your own computer:
+*Seed-42 CPU output on a synthetic test volume made from the public MNI152
+brain template. The model answers “right” for an artificial left frontal
+lesion. The montage shades the model's predicted side, making the error visible.*
 
-```bash
-ssh -N -L 7860:127.0.0.1:7860 user@gpu-host
-```
+The volume viewer offers axial, coronal, sagittal and multiplanar views. Select
+an axial plane listed beside the montage to jump to it in the viewer. The
+structured display extracts attributes using keyword rules and checks whether
+the finding agrees with the predicted hemisphere. These rules are for display.
 
-For command-line inference with the same preprocessing and prompts:
+![Example of the exported PDF for the synthetic test volume](assets/frontend-react-report.png)
+
+### Develop the frontend
+
+Run `python frontend/server.py --seed 42` in one terminal and
+`npm --prefix frontend/web run dev` in another. Open
+[http://127.0.0.1:5173](http://127.0.0.1:5173) for live reload. Vite forwards API
+requests to the backend on port 7861.
+
+## Command-line inference
+
+After installing the Python requirements and LLaVA package, run the same
+inference pipeline without opening a browser:
 
 ```bash
 python -m lesionspeak.inference --mri /path/to/volume.nii.gz --sequence t2f --seed 42
 ```
 
-Sequence codes are `t1n`, `t1c`, `t2w`, and `t2f`. The command prints JSON. Add
-`--adapter` and `--base` for local files. Cache models once before using
-`HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1` in an offline environment. CPU-only
-inference and quantized inference are not part of the study protocol. Add
-`--device cpu` for a slow float32 fallback: it needs about 32 GB of free RAM,
-takes several minutes per study, and its wording can differ slightly from the
-bfloat16 GPU outputs reported in the paper.
-
-### Research frontend (React)
-
-A second, richer interface for the same checkpoints lives in [`frontend/`](frontend/).
-It uses the same preprocessing, prompts and checksum-verified adapters as
-`app.py` and `lesionspeak.inference`, and adds a radiology-style volume viewer,
-the montage the model actually reads, a streamed three-turn reading, and report
-export.
-
-![LesionSpeak research frontend: volume viewer, model-input montage with the predicted side shaded, staged hemisphere, compartments and finding answers, structured reading and report export](assets/frontend-react.png)
-
-*Seed-42 output on CPU for a synthetic test volume: the public MNI152 template
-with an artificial ring-enhancing lesion added in the left frontal lobe. It
-contains no patient data. The model answers "right" for this lesion. The
-shading of the predicted side on the montage makes this laterality error easy
-to see; a synthetic lesion on a template brain is also far from the training
-data. Outputs can be wrong and are not clinical readings.*
-
-- **Volume viewer** (NiiVue, WebGL): axial, coronal, sagittal and multiplanar
-  views, radiological or neurological convention, scroll through slices and
-  drag to adjust contrast.
-- **Model input**: the 2×2 montage of four axial planes the model receives,
-  with plane chips that move the viewer to each plane. When the model answers
-  the hemisphere question, that side of each tile is shaded.
-- **Staged reading**: hemisphere, then compartments, then the finding, each
-  shown as soon as it is generated. Choose training seed 42, 43 or 44.
-- **Structured reading**: side, location, size, signal, enhancement, oedema,
-  mass effect, midline shift and margins pulled from the finding by keyword
-  rules, with a check that the finding names the same side as the hemisphere
-  answer. These rules are a display aid, not part of the paper's evaluation.
-- **Report**: download as TXT or PDF, or open a print view. Each report
-  includes the study details, the montage, the three answers and the
-  checkpoint used.
-
-![Report export as PDF](assets/frontend-react-report.png)
-
-Install the Python packages above, plus Node.js 18 or newer to build the UI once:
-
-```bash
-python -m pip install -r frontend/requirements.txt
-cd frontend/web && npm ci && npm run build && cd ../..
-python frontend/server.py --seed 42                 # CUDA GPU, study protocol
-python frontend/server.py --seed 42 --device cpu    # slow float32 fallback
-```
-
-Open **http://127.0.0.1:7861**. The server takes the same `--adapter` and `--base`
-options as `app.py` (`--adapter` applies to the `--seed` checkpoint; the other
-seeds download from Hugging Face when chosen in the page), binds to localhost
-only, and keeps one checkpoint in memory at a time. Uploads go to a temporary folder
-that is deleted after one hour, when you remove the study in the page, or when
-the server stops. For UI development, `npm run dev` serves the page on port 5173
-and forwards API calls to the running server.
+Sequence codes are `t1n`, `t1c`, `t2w`, and `t2f`. The command prints JSON and
+accepts `--adapter`, `--base` and `--device`. Cache models before using
+`HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1` in an offline environment.
 
 ## Checkpoints
 
@@ -175,15 +132,14 @@ and its acceptable-use requirements apply to the base-derived adapters.
 
 ```text
 README.md                         Setup, data contract, and workflow
-app.py                            Local browser frontend (Gradio)
 frontend/                         Research frontend (React + FastAPI)
   server.py                       Local API around lesionspeak.inference
+  requirements.txt               Python dependencies for the frontend
   findings.py                     Keyword reading of a finding for display
   web/                            React/TypeScript UI with the NiiVue viewer
 lesionspeak/                      Inference and checkpoint registry
 requirements.txt                  CPU preprocessing/scoring dependencies
 requirements-training.txt         Training and optional BERTScore dependencies
-requirements-demo.txt             Local frontend dependencies
 scripts/
   prepare_data.py                 Validate local records and patient partitions
   lock_inputs.py                  Record hashes after input verification
